@@ -54,11 +54,23 @@ def _log(msg: str) -> None:
 
 
 def _request(method: str, path: str, data: bytes | None = None, timeout: int = 60):
-    sep = "&" if "?" in path else "?"
-    url = f"{WORKER}{path}{sep}k={urllib.parse.quote(KEY)}"
+    url = f"{WORKER}{path}"
     req = urllib.request.Request(url, data=data, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.status, dict(resp.headers), resp.read()
+    # 密钥走请求头，避免部分边缘节点重写查询串后鉴权失败
+    req.add_header("x-mfs-key", KEY)
+    req.add_header("user-agent", "MFS-CloudSync/1.0")
+    if data is not None:
+        req.add_header("content-type", "application/octet-stream")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, dict(resp.headers), resp.read()
+    except urllib.error.HTTPError as exc:
+        try:
+            body = exc.read()[:300]
+        except Exception:
+            body = b""
+        _log(f"{method} {path} 被拒：{exc.code} {body!r}")
+        raise
 
 
 def _target_path() -> Path:
@@ -170,7 +182,7 @@ if ENABLED:
 
     sqlite3.connect = _patched_connect  # type: ignore[assignment]
     atexit.register(lambda: flush(force=True))
-    _log(f"云端模式已启用，Worker={WORKER}，库路径={os.environ.get('MFS_DB_PATH')}")
+    _log(f"云端模式已启用，Worker={WORKER}，密钥长度={len(KEY)}，库路径={os.environ.get('MFS_DB_PATH')}")
 
 
 def display_url(path) -> str:
