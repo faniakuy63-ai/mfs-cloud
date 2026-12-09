@@ -47,9 +47,12 @@ _LOCK = threading.RLock()
 _last_flush = 0.0
 _last_sha = ""
 _DB_PATH: Path | None = None
+LAST_ERROR = ""  # 供页面自检展示（不含密钥）
 
 
 def _log(msg: str) -> None:
+    global LAST_ERROR
+    LAST_ERROR = msg
     print(f"[cloudsync] {msg}", file=sys.stderr, flush=True)
 
 

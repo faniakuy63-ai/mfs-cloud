@@ -10,6 +10,11 @@ import streamlit as st
 
 from .. import auth, config, db
 
+try:  # 云端同步层（本地运行时也导入，但 ENABLED 为假）
+    from .. import cloudsync
+except Exception:  # pragma: no cover
+    cloudsync = None  # type: ignore[assignment]
+
 
 # ---------------------------------------------------------------- 请求来源
 def headers() -> dict[str, str]:
@@ -168,9 +173,25 @@ def render_gate() -> None:
     if auth.setup_required():
         if is_public_request():
             st.error("系统尚未初始化管理员密码。为安全起见，首次设置只允许在运行本程序的电脑上（http://127.0.0.1:8501）完成。")
+            _cloud_diag()
         else:
             _setup_form()
         st.stop()
 
     _login_form()
     st.stop()
+
+
+def _cloud_diag() -> None:
+    """云端只读诊断：不显示密钥本身，只显示连通性与返回码。"""
+    if cloudsync is None or not getattr(cloudsync, "ENABLED", False):
+        return
+    with st.expander("云端数据自检（诊断信息）"):
+        st.write(f"Worker 地址：{cloudsync.WORKER}")
+        st.write(f"密钥长度：{len(cloudsync.KEY)}")
+        st.write(f"最近一条同步日志：{getattr(cloudsync, 'LAST_ERROR', '') or '无'}")
+        try:
+            status, _headers, body = cloudsync._request("GET", "/health", timeout=20)
+            st.write(f"探测 /health → {status} {body[:200]!r}")
+        except Exception as exc:  # noqa: BLE001
+            st.write(f"探测 /health 失败：{exc}")
