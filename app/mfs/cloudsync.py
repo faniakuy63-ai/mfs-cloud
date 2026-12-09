@@ -1,0 +1,190 @@
+"""云端运行适配层（只给 Streamlit Community Cloud 用；本地运行自动跳过）。
+
+原理：Streamlit Cloud 没有持久磁盘，所以把整个 SQLite 库放在 Cloudflare KV 里，
+通过自家 Worker（带共享密钥）读写。启动时拉取、每次 commit 后回写。
+本地运行时 MFS_CLOUD 不为 1，本模块什么都不做，行为与原来完全一致。
+"""
+
+from __future__ import annotations
+
+import atexit
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+def _from_secrets(name: str) -> str:
+    """优先环境变量，其次 Streamlit secrets 的 [mfs] 段。"""
+    val = os.environ.get(name, "").strip()
+    if val:
+        return val
+    try:
+        import streamlit as st  # 仅在 Streamlit 运行时可用
+
+        sec = st.secrets.get("mfs", {}) if hasattr(st, "secrets") else {}
+        mapped = {
+            "MFS_WORKER_URL": sec.get("worker_url", ""),
+            "MFS_WORKER_KEY": sec.get("worker_key", ""),
+            "MFS_CLOUD": "1" if sec.get("cloud") else os.environ.get("MFS_CLOUD", ""),
+        }
+        return str(mapped.get(name, "") or "").strip()
+    except Exception:
+        return ""
+
+
+WORKER = _from_secrets("MFS_WORKER_URL").rstrip("/")
+KEY = _from_secrets("MFS_WORKER_KEY")
+ENABLED = (_from_secrets("MFS_CLOUD") or "0") == "1" and bool(WORKER and KEY)
+
+_LOCK = threading.RLock()
+_last_flush = 0.0
+_last_sha = ""
+_DB_PATH: Path | None = None
+
+
+def _log(msg: str) -> None:
+    print(f"[cloudsync] {msg}", file=sys.stderr, flush=True)
+
+
+def _request(method: str, path: str, data: bytes | None = None, timeout: int = 60):
+    sep = "&" if "?" in path else "?"
+    url = f"{WORKER}{path}{sep}k={urllib.parse.quote(KEY)}"
+    req = urllib.request.Request(url, data=data, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.status, dict(resp.headers), resp.read()
+
+
+def _target_path() -> Path:
+    explicit = os.environ.get("MFS_DB_PATH")
+    if explicit:
+        return Path(explicit)
+    return Path(tempfile.gettempdir()) / "mfs_cloud" / "faith_studio.db"
+
+
+def pull(timeout: int = 90) -> bool:
+    """从云端拉取整库；本地已有同名且 sha 一致则跳过。"""
+    global _DB_PATH, _last_sha
+    target = _target_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        status, headers, body = _request("GET", "/db", timeout=timeout)
+    except Exception as exc:
+        _log(f"拉取云端数据库失败（继续用本地缓存）：{exc}")
+        return False
+    if status == 404:
+        _log("云端还没有数据库，按空库启动（首次初始化会生成并回写）")
+        return False
+    if status != 200 or not body:
+        _log(f"拉取返回异常状态 {status}")
+        return False
+    remote_sha = headers.get("x-mfs-sha256") or headers.get("X-Mfs-Sha256") or ""
+    _last_sha = remote_sha
+    if target.exists():
+        import hashlib
+
+        local = hashlib.sha256(target.read_bytes()).hexdigest()
+        if remote_sha and local == remote_sha:
+            _DB_PATH = target
+            _log("本地缓存与云端一致，直接使用")
+            return True
+    tmp = target.with_suffix(".pulling")
+    tmp.write_bytes(body)
+    for suffix in ("-wal", "-shm"):
+        stale = Path(str(target) + suffix)
+        if stale.exists():
+            stale.unlink()
+    if target.exists():
+        shutil.copy2(target, target.with_suffix(".prev"))
+    os.replace(tmp, target)
+    _DB_PATH = target
+    _log(f"已从云端拉取数据库 {len(body)} 字节")
+    return True
+
+
+def flush(force: bool = False, min_interval: float = 1.5) -> bool:
+    """把本地整库回写到云端（先 checkpoint，把 WAL 合并进主文件）。"""
+    global _last_flush, _last_sha
+    if not ENABLED:
+        return False
+    with _LOCK:
+        if not force and (time.time() - _last_flush) < min_interval:
+            return False
+        target = _DB_PATH or _target_path()
+        if not target.exists():
+            return False
+        try:
+            tmp_conn = sqlite3.connect(str(target), timeout=10)
+            try:
+                tmp_conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            finally:
+                tmp_conn.close()
+        except Exception as exc:
+            _log(f"checkpoint 失败：{exc}")
+        body = target.read_bytes()
+        try:
+            status, _headers, resp = _request("PUT", "/db", data=body, timeout=90)
+        except Exception as exc:
+            _log(f"回写云端失败：{exc}")
+            return False
+        if status != 200:
+            _log(f"回写返回 {status}：{resp[:120]!r}")
+            return False
+        _last_flush = time.time()
+        _log(f"已回写云端 {len(body)} 字节")
+        return True
+
+
+if ENABLED:
+    if pull():
+        os.environ["MFS_DB_PATH"] = str(_DB_PATH)
+    else:
+        fallback = _target_path()
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        os.environ["MFS_DB_PATH"] = str(fallback)
+        _DB_PATH = fallback
+
+    _real_connect = sqlite3.connect
+
+    class _SyncConnection(sqlite3.Connection):
+        """每次 commit 之后触发一次整库回写。"""
+
+        def commit(self):  # noqa: D102
+            super().commit()
+            try:
+                flush()
+            except Exception as exc:  # 回写失败绝不影响业务
+                _log(f"commit 后回写异常：{exc}")
+
+    def _patched_connect(database, *args, **kwargs):
+        if isinstance(database, (str, os.PathLike)) and "factory" not in kwargs:
+            if str(database) == os.environ.get("MFS_DB_PATH", ""):
+                kwargs["factory"] = _SyncConnection
+        return _real_connect(database, *args, **kwargs)
+
+    sqlite3.connect = _patched_connect  # type: ignore[assignment]
+    atexit.register(lambda: flush(force=True))
+    _log(f"云端模式已启用，Worker={WORKER}，库路径={os.environ.get('MFS_DB_PATH')}")
+
+
+def display_url(path) -> str:
+    """把本地素材路径映射成云端可播放地址；非云端模式原样返回本地路径。"""
+    if not ENABLED:
+        return str(path)
+    p = Path(str(path))
+    marker = p.name
+    for anchor in ("06_视频成品", "08_图片素材"):
+        if anchor in p.parts:
+            idx = p.parts.index(anchor)
+            rel = "/".join(p.parts[idx + 1 :])
+            prefix = "videos" if anchor == "06_视频成品" else "images"
+            if anchor == "06_视频成品" and p.suffix.lower() == ".srt":
+                prefix = "subtitles"
+            return f"{WORKER}/asset/{urllib.parse.quote(prefix + '/' + rel)}?k={urllib.parse.quote(KEY)}"
+    return f"{WORKER}/asset/{urllib.parse.quote(marker)}?k={urllib.parse.quote(KEY)}"

@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.streamlit/secrets.toml
+data/
+07_系统日志/
+work/
+*.db
+*.db-wal
+*.db-shm
