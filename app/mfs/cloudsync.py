@@ -241,12 +241,9 @@ if ENABLED:
     _log(f"云端模式已启用，Worker={WORKER}，密钥长度={len(KEY)}，库路径={os.environ.get('MFS_DB_PATH')}")
 
 
-def display_url(path) -> str:
-    """把本地素材路径映射成云端可播放地址；非云端模式原样返回本地路径。"""
-    if not ENABLED:
-        return str(path)
+def asset_key(path) -> str:
+    """本地路径 → KV 里的素材 key（videos/… 、images/… 、subtitles/…）。"""
     p = Path(str(path))
-    marker = p.name
     for anchor in ("06_视频成品", "08_图片素材"):
         if anchor in p.parts:
             idx = p.parts.index(anchor)
@@ -254,5 +251,34 @@ def display_url(path) -> str:
             prefix = "videos" if anchor == "06_视频成品" else "images"
             if anchor == "06_视频成品" and p.suffix.lower() == ".srt":
                 prefix = "subtitles"
-            return f"{WORKER}/asset/{urllib.parse.quote(prefix + '/' + rel)}?k={urllib.parse.quote(KEY)}"
-    return f"{WORKER}/asset/{urllib.parse.quote(marker)}?k={urllib.parse.quote(KEY)}"
+            return prefix + "/" + rel
+    return p.name
+
+
+def fetch_asset(path, timeout: int = 120) -> bytes | None:
+    """由服务端取素材字节。
+
+    这样浏览器只跟 streamlit.app 通信，不再需要能访问 workers.dev，
+    同时密钥也不会出现在页面上的媒体地址里。
+    """
+    if not ENABLED:
+        return None
+    key = asset_key(path)
+    try:
+        status, _headers, body = _request(
+            "GET", "/asset/" + urllib.parse.quote(key), timeout=timeout
+        )
+    except Exception as exc:  # noqa: BLE001
+        _log(f"取素材失败 {key}：{exc}")
+        return None
+    if status != 200 or not body:
+        _log(f"取素材返回异常 {key}：{status}")
+        return None
+    return body
+
+
+def display_url(path) -> str:
+    """把本地素材路径映射成云端可播放地址；非云端模式原样返回本地路径。"""
+    if not ENABLED:
+        return str(path)
+    return f"{WORKER}/asset/{urllib.parse.quote(asset_key(path))}?k={urllib.parse.quote(KEY)}"

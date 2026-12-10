@@ -9,8 +9,29 @@ import pandas as pd
 import streamlit as st
 
 from .. import config, content, db, media, pipeline, services
+from .. import cloudsync
 from . import common
 from . import login as _login
+
+
+@st.cache_data(show_spinner=False, ttl=900, max_entries=4)
+def _cloud_video_bytes(path_str: str) -> bytes | None:
+    """由服务端从 Cloudflare 取成片字节，浏览器只跟 streamlit.app 通信。"""
+    try:
+        return cloudsync.fetch_asset(path_str)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _play_cloud_video(path: Path) -> None:
+    with st.spinner("正在从云端取成片…"):
+        data = _cloud_video_bytes(str(path))
+    if data:
+        st.video(data)
+        st.caption(f"云端成片 · {len(data) / 1024 / 1024:.1f}MB · 播放器右下角可下载")
+    else:
+        st.video(cloudsync.display_url(path))
+        st.caption("已回退到直连地址；若播放器一直空白，说明当前网络访问不了 Cloudflare 域名。")
 
 
 def _flash() -> None:
@@ -140,8 +161,7 @@ def _production() -> None:
         if p1.button("播放/下载这条成品", use_container_width=True):
             path = Path(video["file_path"])
             if cloudsync.ENABLED:
-                # 云端容器里没有本地文件，成片在 Cloudflare KV 上
-                st.video(cloudsync.display_url(path))
+                _play_cloud_video(path)
             elif path.exists():
                 st.video(str(path))
             else:
