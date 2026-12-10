@@ -1,0 +1,193 @@
+[
+  {
+    "id": "calma_tormenta",
+    "book": 41,
+    "chapter": 4,
+    "verses": [
+      39
+    ],
+    "ref_es": "Marcos 4:39",
+    "ref_zh": "马可福音 4:39",
+    "text_es": "Y levantándose, increpó al viento, y dijo á la mar: Calla, enmudece. Y cesó el viento, y fué hecha grande bonanza.",
+    "text_zh": "耶稣醒了，斥责风，向海说：「住了吧！静了吧！」风就止住，大大地平静了。",
+    "title_es": "Jesús calma la tormenta",
+    "title_zh": "耶稣平静风浪",
+    "summary_es": "Los discípulos remaban aterrados y las olas entraban en la barca. Jesús se levantó, reprendió al viento y dijo al mar: «Calla, enmudece». Y vino una gran calma.",
+    "summary_zh": "门徒在风浪里惊恐摇橹，船几乎被浪淹没。耶稣起来斥责风，对海说：「住了吧，静了吧。」风就止住，大大地平静了。",
+    "image_tags": [
+      "tormenta",
+      "mar",
+      "barca"
+    ],
+    "source": "https://api.getbible.net/v2/valera/41/4.json"
+  },
+  {
+    "id": "ultima_cena",
+    "book": 42,
+    "chapter": 22,
+    "verses": [
+      19
+    ],
+    "ref_es": "Lucas 22:19",
+    "ref_zh": "路加福音 22:19",
+    "text_es": "Y tomando el pan, habiendo dado gracias, partió, y les dió, diciendo: Esto es mi cuerpo, que por vosotros es dado: haced esto en memoria de mí.",
+    "text_zh": "又拿起饼来，祝谢了，就擘开，递给他们，说：「这是我的身体，为你们舍的，你们也应当如此行，为的是记念我。」",
+    "title_es": "La última cena",
+    "title_zh": "最后的晚餐",
+    "summary_es": "En la última cena Jesús tomó el pan, dio gracias, lo partió y lo dio a sus discípulos, diciendo que era su cuerpo entregado por ellos, y les pidió hacerlo en memoria suya.",
+    "summary_zh": "最后的晚餐上，耶稣拿起饼来，祝谢了，擘开递给门徒，说这是为他们舍的身体，并要他们如此行来记念他。",
+    "image_tags": [
+      "cena",
+      "pan",
+      "copa",
+      "discípulos",
+      "mesa"
+    ],
+    "source": "https://api.getbible.net/v2/valera/42/22.json"
+  },
+  {
+    "id": "lava_pies",
+    "book": 43,
+    "chapter": 13,
+    "verses": [
+      14
+    ],
+    "ref_es": "Juan 13:14",
+    "ref_zh": "约翰福音 13:14",
+    "text_es": "Pues si yo, el Señor y el Maestro, he lavado vuestros pies, vosotros también debéis lavar los pies los unos á los otros.",
+    "text_zh": "我是你们的主，你们的夫子，尚且洗你们的脚，你们也当彼此洗脚。",
+    "title_es": "Jesús lava los pies a sus discípulos",
+    "title_zh": "耶稣为门徒洗脚",
+    "summary_es": "En la cena Jesús se levantó, se ciñó una toalla y lavó los pies de sus discípulos. El Maestro se hizo siervo para enseñarles a servirse unos a otros.",
+    "summary_zh": "晚餐时耶稣起来，束上毛巾，为门徒洗脚。老师亲自作仆人，是要教他们彼此服事。",
+    "image_tags": [
+      "pies",
+      "agua",
+      "toalla",
+      "discípulos",
+      "servicio"
+    ],
+    "source": "https://api.getbible.net/v2/valera/43/13.json"
+  },
+  {
+    "id": "hijo_prodigo",
+    "book": 42,
+    "chapter": 15,
+    "verses": [
+      20
+    ],
+    "ref_es": "Lucas 15:20",
+    "ref_zh": "路加福音 15:20",
+    "text_es": "Y levantándose, vino á su padre. Y como aun estuviese lejos, viólo su padre, y fué movido á misericordia, y corrió, y echóse sobre su cuello, y besóle.",
+    "text_zh": "于是起来，往他父亲那里去。相离还远，他父亲看见，就动了慈心，跑去抱着他的颈项，连连与他亲嘴。",
+    "title_es": "El hijo pródigo vuelve a casa",
+    "title_zh": "浪子回头",
+    "summary_es": "El hijo menor gastó todo y volvió hambriento. Aún estaba lejos cuando su padre lo vio, corrió, se echó sobre su cuello y lo besó, sin reproches.",
+    "summary_zh": "小儿子耗尽所有，饿着回来。相离还远，父亲看见就跑过去，抱着他的颈项连连亲他，没有一句责备。",
+    "image_tags": [
+      "padre",
+      "hijo",
+      "abrazo",
+      "regreso",
+      "perdón",
+      "camino"
+    ],
+    "source": "https://api.getbible.net/v2/valera/42/15.json"
+  },
+  {
+    "id": "buen_samaritano",
+    "book": 42,
+    "chapter": 10,
+    "verses": [
+      33,
+      34
+    ],
+    "ref_es": "Lucas 10:33-34",
+    "ref_zh": "路加福音 10:33-34",
+    "text_es": "Mas un Samaritano que transitaba, viniendo cerca de él, y viéndole, fué movido á misericordia; Y llegándose, vendó sus heridas, echándoles aceite y vino; y poniéndole sobre su cabalgadura, llevóle al mesón, y cuidó de él.",
+    "text_zh": "惟有一个撒马利亚人行路来到那里，看见他就动了慈心，上前用油和酒倒在他的伤处，包裹好了，扶他骑上自己的牲口，带到店里去照应他。",
+    "title_es": "El buen samaritano",
+    "title_zh": "好撒玛利亚人",
+    "summary_es": "Un sacerdote y un levita pasaron de largo. Pero un samaritano se acercó, vendó sus heridas, derramó aceite y vino, y lo puso sobre su cabalgadura.",
+    "summary_zh": "祭司和利未人都从旁边过去了。惟有一个撒玛利亚人上前，包扎他的伤处，倒上油和酒，扶他骑上自己的牲口。",
+    "image_tags": [
+      "samaritano",
+      "herido",
+      "camino",
+      "ayuda",
+      "prójimo"
+    ],
+    "source": "https://api.getbible.net/v2/valera/42/10.json"
+  },
+  {
+    "id": "resurreccion",
+    "book": 40,
+    "chapter": 28,
+    "verses": [
+      6
+    ],
+    "ref_es": "Mateo 28:6",
+    "ref_zh": "马太福音 28:6",
+    "text_es": "No está aquí; porque ha resucitado, como dijo. Venid, ved el lugar donde fué puesto el Señor.",
+    "text_zh": "他不在这里，照他所说的，已经复活了。你们来看安放主的地方。",
+    "title_es": "El sepulcro está vacío",
+    "title_zh": "空墓与复活",
+    "summary_es": "Al amanecer del primer día de la semana las mujeres llegaron al sepulcro y lo hallaron vacío. El ángel les dijo: no está aquí, ha resucitado, como dijo.",
+    "summary_zh": "七日的第一日黎明，妇女们来到坟墓，看见墓已经空了。天使对她们说：他不在这里，照他所说的已经复活了。",
+    "image_tags": [
+      "tumba",
+      "resurrección",
+      "piedra",
+      "luz",
+      "amanecer"
+    ],
+    "source": "https://api.getbible.net/v2/valera/40/28.json"
+  },
+  {
+    "id": "cinco_panes",
+    "book": 43,
+    "chapter": 6,
+    "verses": [
+      11
+    ],
+    "ref_es": "Juan 6:11",
+    "ref_zh": "约翰福音 6:11",
+    "text_es": "Y tomó Jesús aquellos panes, y habiendo dado gracias, repartió á los discípulos, y los discípulos á los que estaban recostados: asimismo de los peces, cuanto querían.",
+    "text_zh": "耶稣拿起饼来，祝谢了，就分给那坐着的人；分鱼也是这样，都随着他们所要的。",
+    "title_es": "Cinco panes y dos peces",
+    "title_zh": "五饼二鱼",
+    "summary_es": "Jesús tomó los cinco panes y los dos peces, dio gracias y los repartió entre la multitud. Todos comieron hasta saciarse y sobraron doce cestas.",
+    "summary_zh": "耶稣拿起五个饼、两条鱼，祝谢了，分给众人。他们都吃，并且吃饱了，剩下的零碎装满了十二个篮子。",
+    "image_tags": [
+      "pan",
+      "peces",
+      "canasta",
+      "multitud",
+      "milagro"
+    ],
+    "source": "https://api.getbible.net/v2/valera/43/6.json"
+  },
+  {
+    "id": "mujer_pozo",
+    "book": 43,
+    "chapter": 4,
+    "verses": [
+      14
+    ],
+    "ref_es": "Juan 4:14",
+    "ref_zh": "约翰福音 4:14",
+    "text_es": "Mas el que bebiere del agua que yo le daré, para siempre no tendrá sed: mas el agua que yo le daré, será en él una fuente de agua que salte para vida eterna.",
+    "text_zh": "人若喝我所赐的水就永远不渴。我所赐的水要在他里头成为泉源，直涌到永生。」",
+    "title_es": "El agua que quita la sed",
+    "title_zh": "井边妇人：活水",
+    "summary_es": "Jesús, cansado junto al pozo de Jacob, habló con una mujer samaritana y le ofreció agua viva, la que quita la sed para siempre.",
+    "summary_zh": "耶稣累了，坐在雅各井旁，与一位撒玛利亚妇人说话，应许赐她活水，这水要永远解渴。",
+    "image_tags": [
+      "pozo",
+      "agua",
+      "mujer",
+      "mediodía"
+    ],
+    "source": "https://api.getbible.net/v2/valera/43/4.json"
+  }
+]
