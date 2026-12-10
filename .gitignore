@@ -2,8 +2,13 @@ __pycache__/
 *.pyc
 .streamlit/secrets.toml
 data/
-07_系统日志/
 work/
 *.db
 *.db-wal
 *.db-shm
+# 运行时生成的目录（云端是临时盘，不需要进仓库）
+0[0-9]_*/
+06_视频成品/
+07_系统日志/
+08_图片素材/
+09_配音音频/
