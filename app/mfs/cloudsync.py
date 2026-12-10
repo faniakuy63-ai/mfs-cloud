@@ -95,6 +95,15 @@ _last_flush = 0.0
 _last_sha = ""
 _DB_PATH: Path | None = None
 LAST_ERROR = ""  # 供页面自检展示（不含密钥）
+_SYNC_OK = False  # 本次启动是否成功从云端拿到了最新库
+_NOTED = set()
+
+
+def _warn_once_not_synced() -> None:
+    if "nosync" in _NOTED:
+        return
+    _NOTED.add("nosync")
+    _log("本次启动未拿到云端最新库（网络失败），已停用回写，避免覆盖云端数据")
 
 
 def _log(msg: str) -> None:
@@ -138,7 +147,7 @@ def _target_path() -> Path:
 
 def pull(timeout: int = 90) -> bool:
     """从云端拉取整库；本地已有同名且 sha 一致则跳过。"""
-    global _DB_PATH, _last_sha
+    global _DB_PATH, _last_sha, _SYNC_OK
     target = _target_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -148,6 +157,7 @@ def pull(timeout: int = 90) -> bool:
         return False
     if status == 404:
         _log("云端还没有数据库，按空库启动（首次初始化会生成并回写）")
+        _SYNC_OK = True  # 云端确实是空的，允许首次写入
         return False
     if status != 200 or not body:
         _log(f"拉取返回异常状态 {status}")
@@ -160,6 +170,7 @@ def pull(timeout: int = 90) -> bool:
         local = hashlib.sha256(target.read_bytes()).hexdigest()
         if remote_sha and local == remote_sha:
             _DB_PATH = target
+            _SYNC_OK = True
             _log("本地缓存与云端一致，直接使用")
             return True
     tmp = target.with_suffix(".pulling")
@@ -172,6 +183,7 @@ def pull(timeout: int = 90) -> bool:
         shutil.copy2(target, target.with_suffix(".prev"))
     os.replace(tmp, target)
     _DB_PATH = target
+    _SYNC_OK = True
     _log(f"已从云端拉取数据库 {len(body)} 字节")
     return True
 
@@ -180,6 +192,11 @@ def flush(force: bool = False, min_interval: float = 1.5) -> bool:
     """把本地整库回写到云端（先 checkpoint，把 WAL 合并进主文件）。"""
     global _last_flush, _last_sha
     if not ENABLED:
+        return False
+    if not _SYNC_OK:
+        # 本次启动没拿到云端最新库（网络失败），手里只是旧的本地缓存。
+        # 这时绝不能回写，否则会用过期数据覆盖云端。
+        _warn_once_not_synced()
         return False
     with _LOCK:
         if not force and (time.time() - _last_flush) < min_interval:
