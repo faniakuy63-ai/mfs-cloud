@@ -179,8 +179,32 @@ def _run_one(task_id: int) -> None:
         def progress(msg: str) -> None:
             box.write(f"· {msg}")
 
+        if cloudsync.ENABLED:
+            from .. import cloudprep
+
+            ok_i, msg_i = cloudprep.ensure_images()
+            box.write(f"· 云端素材：{msg_i}")
+            if not ok_i:
+                status.update(label=f"素材没准备好：{msg_i}", state="error")
+                st.session_state["video_flash"] = ("err", msg_i)
+                return
+            ok_v, msg_v = cloudprep.ensure_voice()
+            box.write(f"· 云端音色：{msg_v}")
+            if not ok_v:
+                status.update(label=f"配音没准备好：{msg_v}", state="error")
+                st.session_state["video_flash"] = ("err", msg_v)
+                return
+
         ok, msg, info = pipeline.produce_task(task_id, progress=progress)
         if ok:
+            if cloudsync.ENABLED:
+                from .. import cloudprep
+
+                if info.get("video"):
+                    ok_u, msg_u = cloudprep.upload_video(info["video"])
+                    box.write(f"· 成品回传：{msg_u}")
+                    if not ok_u:
+                        msg = f"{msg}｜注意：{msg_u}"
             status.update(label=f"完成：{info.get('video')}", state="complete")
             st.session_state["video_flash"] = ("ok", f"{msg}｜质检：{info.get('qc')}")
         else:
@@ -235,6 +259,29 @@ def _environment(health: dict, tools: dict) -> None:
         """
     )
     st.divider()
+    if cloudsync.ENABLED:
+        from .. import cloudprep
+
+        st.divider()
+        st.markdown("#### 云端生产准备（容器里缺的东西）")
+        info = cloudprep.status()
+        c1, c2, c3 = st.columns(3)
+        c1.metric("西语音色", f"{info['voice_mb']}MB" if info["voice"] else "未准备")
+        c2.metric("图片素材", f"{info['images']} 个" if info["images"] else "未拉取")
+        c3.metric("FFmpeg", "就绪" if info["ffmpeg"] else "缺失")
+        b1, b2 = st.columns(2)
+        if b1.button("① 准备西语音色（约 63MB）", use_container_width=True):
+            with st.spinner("正在下载音色，约 63MB…"):
+                ok, msg = cloudprep.ensure_voice()
+            _set_flash("ok" if ok else "err", msg)
+            st.rerun()
+        if b2.button("② 拉取图片素材", use_container_width=True):
+            with st.spinner("正在从云端拉素材…"):
+                ok, msg = cloudprep.ensure_images()
+            _set_flash("ok" if ok else "err", msg)
+            st.rerun()
+        st.caption("容器重启后这两项要重新准备；不点也可以，「一键生产」会自动补齐。")
+
     st.markdown("#### 工具检测明细")
     rows = [
         {"工具": "FFmpeg（剪辑/合成）", "状态": "就绪" if tools["ffmpeg"]["ok"] else "缺失",

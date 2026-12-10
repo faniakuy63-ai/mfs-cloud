@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import atexit
+import json
 import os
 import shutil
 import sqlite3
@@ -259,17 +260,59 @@ if ENABLED:
 
 
 def asset_key(path) -> str:
-    """本地路径 → KV 里的素材 key（videos/… 、images/… 、subtitles/…）。"""
-    p = Path(str(path))
-    for anchor in ("06_视频成品", "08_图片素材"):
-        if anchor in p.parts:
-            idx = p.parts.index(anchor)
-            rel = "/".join(p.parts[idx + 1 :])
-            prefix = "videos" if anchor == "06_视频成品" else "images"
-            if anchor == "06_视频成品" and p.suffix.lower() == ".srt":
+    """本地路径 → KV 里的素材 key（videos/… 、images/… 、subtitles/…）。
+
+    库里存的是 Windows 绝对路径（`E:\\…\\06_视频成品\\MX01\\…`），而云端是 Linux。
+    所以先统一分隔符再切分，否则在云上只能得到文件名，拼出来的 key 一定 404。
+    """
+    raw = str(path).replace("\\", "/")
+    parts = [x for x in raw.split("/") if x]
+    for anchor, prefix in (("06_视频成品", "videos"), ("08_图片素材", "images")):
+        if anchor in parts:
+            idx = parts.index(anchor)
+            rel = "/".join(parts[idx + 1 :])
+            if prefix == "videos" and rel.lower().endswith(".srt"):
                 prefix = "subtitles"
             return prefix + "/" + rel
-    return p.name
+    return parts[-1] if parts else str(path)
+
+
+def put_asset(path, data: bytes, timeout: int = 180) -> bool:
+    """把本地生成的素材/成片写回 KV，这样容器重启后还在。"""
+    if not ENABLED or not data:
+        return False
+    key = asset_key(path)
+    if len(data) > 24 * 1024 * 1024:
+        _log(f"素材超过 KV 单值上限，跳过上传：{key}")
+        return False
+    try:
+        status, _headers, body = _request("PUT", "/asset/" + urllib.parse.quote(key), data=data, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001
+        _log(f"上传素材失败 {key}：{exc}")
+        return False
+    if status != 200:
+        _log(f"上传素材返回 {status}：{body[:120]!r}")
+        return False
+    _log(f"已上传素材 {key}（{len(data)} 字节）")
+    return True
+
+
+def list_assets(prefix: str, timeout: int = 60) -> list[dict]:
+    """列出 KV 里某前缀下的对象（云端要把素材清单取回来才知道有什么）。"""
+    if not ENABLED:
+        return []
+    try:
+        status, _headers, body = _request("GET", "/assets?prefix=" + urllib.parse.quote(prefix), timeout=timeout)
+    except Exception as exc:  # noqa: BLE001
+        _log(f"列素材失败 {prefix}：{exc}")
+        return []
+    if status != 200:
+        _log(f"列素材返回 {status}")
+        return []
+    try:
+        return json.loads(body.decode("utf-8")).get("keys") or []
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def fetch_asset(path, timeout: int = 120) -> bytes | None:

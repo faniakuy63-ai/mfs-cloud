@@ -29,6 +29,13 @@ FONT_CANDIDATES = [
     Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "georgiab.ttf",
     Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "arial.ttf",
     Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "segoeui.ttf",
+    # 云端（Linux）要用的字体：packages.txt 里装了 fonts-noto-cjk / fonts-dejavu
+    Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
+    Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+    Path("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+    Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
 ]
 THIRD_PARTY = config.PROJECT_ROOT / "third_party"
 VOICE_DIR = THIRD_PARTY / "piper_voices"
