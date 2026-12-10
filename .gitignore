@@ -2,6 +2,9 @@ __pycache__/
 *.pyc
 .streamlit/secrets.toml
 data/
+# 经文库是内容数据（公有领域经文），云端出片必须有，所以要进仓库
+!data/verses.json
+!data/story_verses.json
 work/
 *.db
 *.db-wal
