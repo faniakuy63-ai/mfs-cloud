@@ -20,23 +20,70 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+def _secrets_section() -> dict:
+    """读 secrets 的 [mfs] 段。
+
+    刻意不优先走 st.secrets：在没有 secrets 文件的环境里，Streamlit 会往页面里塞一条
+    “No secrets found” 错误，抢在 set_page_config 之前执行会让整页报
+    StreamlitSetPageConfigMustBeFirstCommandError。
+    所以先按文件读，实在找不到、又确实在云端容器里，才回退到 st.secrets。
+    """
+    try:
+        import tomllib
+    except Exception:  # pragma: no cover
+        return {}
+    import glob
+
+    here = Path.cwd()
+    cands = [
+        here / ".streamlit" / "secrets.toml",
+        here.parent / ".streamlit" / "secrets.toml",
+        Path.home() / ".streamlit" / "secrets.toml",
+    ]
+    cands += [Path(p) for p in glob.glob("/mount/src/*/.streamlit/secrets.toml")]
+    cands += [Path(p) for p in glob.glob("/mount/src/*/*/.streamlit/secrets.toml")]
+    for p in cands:
+        try:
+            if p.exists():
+                data = tomllib.loads(p.read_text(encoding="utf-8"))
+                sec = data.get("mfs") or {}
+                if sec:
+                    print(f"[cloudsync] secrets 来自 {p}", file=getattr(sys, "__stderr__", sys.stderr), flush=True)
+                    return sec
+        except Exception:
+            continue
+
+    # 云端兜底：只有容器特征存在时才碰 st.secrets，避免本地触发那条错误提示
+    if Path("/mount/src").exists() or Path("/home/adminuser").exists():
+        try:
+            import streamlit as st
+
+            sec = st.secrets.get("mfs", {})
+            if sec:
+                return dict(sec)
+        except Exception:
+            pass
+    return {}
+
+
+_SECRETS_CACHE: dict | None = None
+
+
 def _from_secrets(name: str) -> str:
-    """优先环境变量，其次 Streamlit secrets 的 [mfs] 段。"""
+    """优先环境变量，其次 secrets.toml 的 [mfs] 段。"""
+    global _SECRETS_CACHE
     val = os.environ.get(name, "").strip()
     if val:
         return val
-    try:
-        import streamlit as st  # 仅在 Streamlit 运行时可用
-
-        sec = st.secrets.get("mfs", {}) if hasattr(st, "secrets") else {}
-        mapped = {
-            "MFS_WORKER_URL": sec.get("worker_url", ""),
-            "MFS_WORKER_KEY": sec.get("worker_key", ""),
-            "MFS_CLOUD": "1" if sec.get("cloud") else os.environ.get("MFS_CLOUD", ""),
-        }
-        return str(mapped.get(name, "") or "").strip()
-    except Exception:
-        return ""
+    if _SECRETS_CACHE is None:
+        _SECRETS_CACHE = _secrets_section()
+    sec = _SECRETS_CACHE
+    mapped = {
+        "MFS_WORKER_URL": sec.get("worker_url", ""),
+        "MFS_WORKER_KEY": sec.get("worker_key", ""),
+        "MFS_CLOUD": "1" if sec.get("cloud") else "",
+    }
+    return str(mapped.get(name, "") or "").strip()
 
 
 WORKER = _from_secrets("MFS_WORKER_URL").rstrip("/")
@@ -53,7 +100,13 @@ LAST_ERROR = ""  # 供页面自检展示（不含密钥）
 def _log(msg: str) -> None:
     global LAST_ERROR
     LAST_ERROR = msg
-    print(f"[cloudsync] {msg}", file=sys.stderr, flush=True)
+    # 必须写原始 stderr：Streamlit 会把 sys.stderr 的写入当成页面元素，
+    # 在 set_page_config 之前触发就会整页报错。
+    stream = getattr(sys, "__stderr__", None) or sys.stderr
+    try:
+        print(f"[cloudsync] {msg}", file=stream, flush=True)
+    except Exception:
+        pass
 
 
 def _request(method: str, path: str, data: bytes | None = None, timeout: int = 60):
