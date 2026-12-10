@@ -139,8 +139,11 @@ def _production() -> None:
         p1, p2 = st.columns(2)
         if p1.button("播放/下载这条成品", use_container_width=True):
             path = Path(video["file_path"])
-            if path.exists():
+            if cloudsync.ENABLED:
+                # 云端容器里没有本地文件，成片在 Cloudflare KV 上
                 st.video(cloudsync.display_url(path))
+            elif path.exists():
+                st.video(str(path))
             else:
                 st.error("文件不见了（可能被移动过）")
         if p2.button("打开成品所在目录", use_container_width=True):
